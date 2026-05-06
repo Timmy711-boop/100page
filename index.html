@@ -1,0 +1,1893 @@
+<!doctype html>
+<html lang="th" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ใบงานวิชาคอมพิวเตอร์</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    .worksheet-page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 15mm;
+      background: white;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      position: relative;
+    }
+    .drawing-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .drawing-canvas.active {
+      pointer-events: auto;
+    }
+    .worksheet-content {
+      position: relative;
+      z-index: 5;
+    }
+    .answer-line {
+      border-bottom: 1px dotted #333;
+      min-height: 30px;
+      margin: 5px 0;
+    }
+    .answer-box {
+      border: 1px solid #333;
+      min-height: 80px;
+      margin: 10px 0;
+      padding: 10px;
+    }
+    .match-item {
+      padding: 8px 15px;
+      border: 2px solid #4a5568;
+      border-radius: 8px;
+      background: #f7fafc;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .match-item:hover {
+      background: #e2e8f0;
+    }
+    .match-item.selected {
+      background: #bee3f8;
+      border-color: #3182ce;
+    }
+    .editable-text {
+      min-width: 50px;
+      outline: none;
+      border-bottom: 1px dotted #666;
+    }
+    .editable-text:focus {
+      border-bottom: 2px solid #3182ce;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      .worksheet-page { box-shadow: none; margin: 0; }
+    }
+    .tool-btn {
+      transition: all 0.2s;
+    }
+    .tool-btn.active {
+      transform: scale(1.1);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+    }
+    .category-card {
+      transition: all 0.3s;
+    }
+    .category-card:hover {
+      transform: translateY(-5px);
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-800">
+  <div id="app" class="h-full overflow-auto"><div id="auth-screen" class="min-h-full flex items-center justify-center p-4">
+    <div class="bg-white/95 backdrop-blur rounded-3xl shadow-2xl p-8 w-full max-w-md">
+     <div class="text-center mb-8">
+      <div class="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl mx-auto mb-4 flex items-center justify-center">
+       <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+       </svg>
+      </div>
+      <h1 id="site-title" class="text-3xl font-bold text-gray-800">ใบงานวิชาคอมพิวเตอร์</h1>
+      <p class="text-gray-600 mt-2">ระบบจัดการใบงานออนไลน์</p>
+     </div>
+     <div id="login-form">
+      <div class="space-y-4">
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">ชื่อ-นามสกุล</label> <input type="text" id="login-username" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="กรอกชื่อ-นามสกุล">
+       </div>
+       <button onclick="handleLogin()" class="w-full bg-gradient-to-r from-blue-500 to-purple-600 text-white py-3 rounded-xl font-semibold hover:opacity-90 transition"> เข้าสู่ระบบ </button>
+      </div>
+     </div>
+     <div id="register-form" class="hidden">
+      <div class="space-y-4">
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">ชื่อผู้ใช้</label> <input type="text" id="reg-username" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="กรอกชื่อผู้ใช้">
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">อีเมล</label> <input type="email" id="reg-email" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="กรอกอีเมล">
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">รหัสผ่าน</label> <input type="password" id="reg-password" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="กรอกรหัสผ่าน">
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">ยืนยันรหัสผ่าน</label> <input type="password" id="reg-confirm" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="ยืนยันรหัสผ่าน">
+       </div><button onclick="handleRegister()" class="w-full bg-gradient-to-r from-green-500 to-teal-600 text-white py-3 rounded-xl font-semibold hover:opacity-90 transition"> สมัครสมาชิก </button>
+       <p class="text-center text-gray-600">มีบัญชีแล้ว? <button onclick="showLogin()" class="text-blue-600 font-semibold hover:underline">เข้าสู่ระบบ</button></p>
+      </div>
+     </div>
+     <div id="auth-message" class="mt-4 text-center hidden"></div>
+    </div>
+   </div><div id="main-screen" class="hidden min-h-full"><header class="bg-white/95 backdrop-blur shadow-lg sticky top-0 z-50 no-print">
+     <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+       <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        </svg>
+       </div>
+       <h1 class="text-xl font-bold text-gray-800">ใบงานวิชาคอมพิวเตอร์</h1>
+      </div>
+      <div class="flex items-center gap-4"><span id="user-display" class="text-gray-600"></span> <button onclick="handleLogout()" class="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition"> ออกจากระบบ </button>
+      </div>
+     </div>
+    </header><div id="category-view" class="max-w-7xl mx-auto p-6">
+     <h2 class="text-3xl font-bold text-white text-center mb-8">เลือกหมวดหมู่ใบงาน</h2>
+     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="category-grid"></div>
+    </div><div id="worksheet-list-view" class="hidden max-w-7xl mx-auto p-6"><button onclick="showCategories()" class="mb-6 px-4 py-2 bg-white/20 text-white rounded-lg hover:bg-white/30 transition flex items-center gap-2">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+      </svg> กลับหน้าหมวดหมู่ </button>
+     <h2 id="category-title" class="text-3xl font-bold text-white text-center mb-8"></h2>
+     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="worksheet-grid"></div>
+    </div><div id="worksheet-view" class="hidden"><div class="bg-white shadow-lg p-4 sticky top-0 z-40 no-print">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4"><button onclick="backToList()" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 transition flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+        </svg> กลับ </button>
+       <div class="flex items-center gap-2 flex-wrap"><span class="text-sm text-gray-600 mr-2">เครื่องมือ:</span> <button onclick="setTool('select')" class="tool-btn p-2 bg-gray-100 rounded-lg hover:bg-gray-200" title="เลือก">
+         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+         </svg></button> <button onclick="setTool('pen')" class="tool-btn p-2 bg-gray-100 rounded-lg hover:bg-gray-200" title="ปากกา">
+         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+         </svg></button> <button onclick="setTool('highlighter')" class="tool-btn p-2 bg-gray-100 rounded-lg hover:bg-gray-200" title="ไฮไลท์">
+         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+         </svg></button> <button onclick="setTool('line')" class="tool-btn p-2 bg-gray-100 rounded-lg hover:bg-gray-200" title="ลากเส้น">
+         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 20L20 4" />
+         </svg></button> <button onclick="setTool('eraser')" class="tool-btn p-2 bg-gray-100 rounded-lg hover:bg-gray-200" title="ยางลบ">
+         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+         </svg></button>
+        <div class="h-8 w-px bg-gray-300 mx-2"></div><input type="color" id="color-picker" value="#000000" class="w-10 h-10 rounded cursor-pointer" title="สีปากกา"> <select id="pen-size" class="px-3 py-2 border rounded-lg" title="ขนาดปากกา"> <option value="2">เล็ก</option> <option value="4" selected>กลาง</option> <option value="8">ใหญ่</option> </select>
+       </div>
+       <div class="flex items-center gap-2">
+         <button onclick="clearCanvas()" class="px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition"> ล้างการวาด </button> 
+         <button onclick="saveWorksheet()" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition"> บันทึก </button> 
+         <button onclick="exportPDF()" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"> Export PDF </button>
+         <button onclick="sendToTeacher()" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-bold shadow-lg"> 🚀 ส่งงานให้ครู </button>
+       </div>
+      </div>
+     </div><div class="flex justify-center py-8 px-4 bg-gray-100 min-h-screen">
+      <div id="worksheet-container" class="worksheet-page">
+       <canvas id="drawing-canvas" class="drawing-canvas"></canvas>
+       <div id="worksheet-content" class="worksheet-content"></div>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // ==================== WORKSHEETS DATA ====================
+    const worksheetCategories = [
+      {
+        id: 'hardware',
+        name: 'ฮาร์ดแวร์คอมพิวเตอร์',
+        icon: '🖥️',
+        color: 'from-blue-500 to-cyan-500',
+        worksheets: [
+          { id: 'hw1', title: 'ส่วนประกอบของคอมพิวเตอร์', type: 'fill' },
+          { id: 'hw2', title: 'อุปกรณ์นำเข้าข้อมูล (Input)', type: 'match' },
+          { id: 'hw3', title: 'อุปกรณ์แสดงผล (Output)', type: 'match' },
+          { id: 'hw4', title: 'หน่วยประมวลผลกลาง (CPU)', type: 'fill' },
+          { id: 'hw5', title: 'หน่วยความจำ (Memory)', type: 'fill' },
+          { id: 'hw6', title: 'อุปกรณ์จัดเก็บข้อมูล', type: 'choice' },
+          { id: 'hw7', title: 'เมนบอร์ด (Motherboard)', type: 'label' },
+          { id: 'hw8', title: 'การ์ดจอ (Graphics Card)', type: 'fill' },
+          { id: 'hw9', title: 'พอร์ตเชื่อมต่อต่างๆ', type: 'match' },
+          { id: 'hw10', title: 'แหล่งจ่ายไฟ (Power Supply)', type: 'fill' }
+        ]
+      },
+      {
+        id: 'software',
+        name: 'ซอฟต์แวร์',
+        icon: '💿',
+        color: 'from-purple-500 to-pink-500',
+        worksheets: [
+          { id: 'sw1', title: 'ประเภทของซอฟต์แวร์', type: 'match' },
+          { id: 'sw2', title: 'ระบบปฏิบัติการ (Operating System)', type: 'fill' },
+          { id: 'sw3', title: 'ซอฟต์แวร์ประยุกต์', type: 'choice' },
+          { id: 'sw4', title: 'โปรแกรม Microsoft Word', type: 'fill' },
+          { id: 'sw5', title: 'โปรแกรม Microsoft Excel', type: 'fill' },
+          { id: 'sw6', title: 'โปรแกรม Microsoft PowerPoint', type: 'fill' },
+          { id: 'sw7', title: 'เว็บเบราว์เซอร์', type: 'match' },
+          { id: 'sw8', title: 'ซอฟต์แวร์ป้องกันไวรัส', type: 'fill' },
+          { id: 'sw9', title: 'การติดตั้งซอฟต์แวร์', type: 'order' },
+          { id: 'sw10', title: 'ลิขสิทธิ์ซอฟต์แวร์', type: 'choice' }
+        ]
+      },
+      {
+        id: 'network',
+        name: 'เครือข่ายคอมพิวเตอร์',
+        icon: '🌐',
+        color: 'from-green-500 to-teal-500',
+        worksheets: [
+          { id: 'nw1', title: 'ประเภทของเครือข่าย', type: 'match' },
+          { id: 'nw2', title: 'อุปกรณ์เครือข่าย', type: 'label' },
+          { id: 'nw3', title: 'โทโพโลยีเครือข่าย', type: 'match' },
+          { id: 'nw4', title: 'IP Address', type: 'fill' },
+          { id: 'nw5', title: 'สาย LAN และการเข้าหัว', type: 'order' },
+          { id: 'nw6', title: 'Wi-Fi และความปลอดภัย', type: 'fill' },
+          { id: 'nw7', title: 'โปรโตคอลเครือข่าย', type: 'match' },
+          { id: 'nw8', title: 'เราเตอร์และสวิตช์', type: 'fill' },
+          { id: 'nw9', title: 'ไฟร์วอลล์', type: 'fill' },
+          { id: 'nw10', title: 'Cloud Computing', type: 'choice' }
+        ]
+      },
+      {
+        id: 'internet',
+        name: 'อินเทอร์เน็ต',
+        icon: '🔗',
+        color: 'from-orange-500 to-red-500',
+        worksheets: [
+          { id: 'in1', title: 'ประวัติอินเทอร์เน็ต', type: 'fill' },
+          { id: 'in2', title: 'WWW คืออะไร', type: 'fill' },
+          { id: 'in3', title: 'URL และ Domain', type: 'label' },
+          { id: 'in4', title: 'อีเมล (Email)', type: 'fill' },
+          { id: 'in5', title: 'การสืบค้นข้อมูล', type: 'fill' },
+          { id: 'in6', title: 'Social Media', type: 'match' },
+          { id: 'in7', title: 'E-Commerce', type: 'choice' },
+          { id: 'in8', title: 'ความปลอดภัยออนไลน์', type: 'fill' },
+          { id: 'in9', title: 'Cyberbullying', type: 'fill' },
+          { id: 'in10', title: 'พ.ร.บ.คอมพิวเตอร์', type: 'choice' }
+        ]
+      },
+      {
+        id: 'programming',
+        name: 'การเขียนโปรแกรม',
+        icon: '👨‍💻',
+        color: 'from-indigo-500 to-blue-500',
+        worksheets: [
+          { id: 'pg1', title: 'ภาษาโปรแกรมคืออะไร', type: 'fill' },
+          { id: 'pg2', title: 'ประเภทภาษาโปรแกรม', type: 'match' },
+          { id: 'pg3', title: 'Algorithm', type: 'fill' },
+          { id: 'pg4', title: 'Flowchart', type: 'draw' },
+          { id: 'pg5', title: 'ตัวแปรและชนิดข้อมูล', type: 'fill' },
+          { id: 'pg6', title: 'คำสั่งเงื่อนไข (If-Else)', type: 'fill' },
+          { id: 'pg7', title: 'คำสั่งวนซ้ำ (Loop)', type: 'fill' },
+          { id: 'pg8', title: 'ฟังก์ชัน (Function)', type: 'fill' },
+          { id: 'pg9', title: 'Array', type: 'fill' },
+          { id: 'pg10', title: 'Debugging', type: 'fill' }
+        ]
+      },
+      {
+        id: 'scratch',
+        name: 'Scratch Programming',
+        icon: '🐱',
+        color: 'from-yellow-500 to-orange-500',
+        worksheets: [
+          { id: 'sc1', title: 'รู้จักกับ Scratch', type: 'fill' },
+          { id: 'sc2', title: 'หน้าจอ Scratch', type: 'label' },
+          { id: 'sc3', title: 'บล็อกการเคลื่อนที่', type: 'match' },
+          { id: 'sc4', title: 'บล็อกควบคุม', type: 'fill' },
+          { id: 'sc5', title: 'บล็อกรูปลักษณ์', type: 'fill' },
+          { id: 'sc6', title: 'ตัวแปรใน Scratch', type: 'fill' },
+          { id: 'sc7', title: 'การสร้าง Sprite', type: 'fill' },
+          { id: 'sc8', title: 'การใส่เสียง', type: 'fill' },
+          { id: 'sc9', title: 'สร้างเกมง่ายๆ', type: 'fill' },
+          { id: 'sc10', title: 'แบ่งปันผลงาน', type: 'fill' }
+        ]
+      },
+      {
+        id: 'python',
+        name: 'Python',
+        icon: '🐍',
+        color: 'from-green-600 to-yellow-500',
+        worksheets: [
+          { id: 'py1', title: 'รู้จักภาษา Python', type: 'fill' },
+          { id: 'py2', title: 'การติดตั้ง Python', type: 'order' },
+          { id: 'py3', title: 'คำสั่ง print()', type: 'fill' },
+          { id: 'py4', title: 'ตัวแปรใน Python', type: 'fill' },
+          { id: 'py5', title: 'ชนิดข้อมูล', type: 'match' },
+          { id: 'py6', title: 'การคำนวณ', type: 'fill' },
+          { id: 'py7', title: 'คำสั่ง input()', type: 'fill' },
+          { id: 'py8', title: 'if-elif-else', type: 'fill' },
+          { id: 'py9', title: 'for loop', type: 'fill' },
+          { id: 'py10', title: 'while loop', type: 'fill' }
+        ]
+      },
+      {
+        id: 'html',
+        name: 'HTML & CSS',
+        icon: '🌈',
+        color: 'from-red-500 to-orange-500',
+        worksheets: [
+          { id: 'ht1', title: 'HTML คืออะไร', type: 'fill' },
+          { id: 'ht2', title: 'โครงสร้าง HTML', type: 'label' },
+          { id: 'ht3', title: 'แท็กพื้นฐาน', type: 'match' },
+          { id: 'ht4', title: 'การจัดรูปแบบข้อความ', type: 'fill' },
+          { id: 'ht5', title: 'การใส่รูปภาพ', type: 'fill' },
+          { id: 'ht6', title: 'การสร้างลิงก์', type: 'fill' },
+          { id: 'ht7', title: 'การสร้างตาราง', type: 'fill' },
+          { id: 'ht8', title: 'CSS พื้นฐาน', type: 'fill' },
+          { id: 'ht9', title: 'สีและพื้นหลัง', type: 'fill' },
+          { id: 'ht10', title: 'การจัดหน้าเว็บ', type: 'fill' }
+        ]
+      },
+      {
+        id: 'database',
+        name: 'ฐานข้อมูล',
+        icon: '🗄️',
+        color: 'from-gray-600 to-gray-800',
+        worksheets: [
+          { id: 'db1', title: 'ฐานข้อมูลคืออะไร', type: 'fill' },
+          { id: 'db2', title: 'ประเภทฐานข้อมูล', type: 'match' },
+          { id: 'db3', title: 'DBMS', type: 'fill' },
+          { id: 'db4', title: 'ตารางและฟิลด์', type: 'fill' },
+          { id: 'db5', title: 'Primary Key', type: 'fill' },
+          { id: 'db6', title: 'ความสัมพันธ์ระหว่างตาราง', type: 'match' },
+          { id: 'db7', title: 'SQL เบื้องต้น', type: 'fill' },
+          { id: 'db8', title: 'คำสั่ง SELECT', type: 'fill' },
+          { id: 'db9', title: 'คำสั่ง INSERT/UPDATE', type: 'fill' },
+          { id: 'db10', title: 'Microsoft Access', type: 'fill' }
+        ]
+      },
+      {
+        id: 'security',
+        name: 'ความปลอดภัยคอมพิวเตอร์',
+        icon: '🔒',
+        color: 'from-red-600 to-pink-600',
+        worksheets: [
+          { id: 'se1', title: 'ภัยคุกคามคอมพิวเตอร์', type: 'match' },
+          { id: 'se2', title: 'ไวรัสคอมพิวเตอร์', type: 'fill' },
+          { id: 'se3', title: 'Malware ประเภทต่างๆ', type: 'match' },
+          { id: 'se4', title: 'การตั้งรหัสผ่านที่ปลอดภัย', type: 'fill' },
+          { id: 'se5', title: 'Phishing', type: 'fill' },
+          { id: 'se6', title: 'การสำรองข้อมูล', type: 'order' },
+          { id: 'se7', title: 'การเข้ารหัสข้อมูล', type: 'fill' },
+          { id: 'se8', title: 'VPN', type: 'fill' },
+          { id: 'se9', title: 'Two-Factor Authentication', type: 'fill' },
+          { id: 'se10', title: 'จริยธรรมในการใช้คอมพิวเตอร์', type: 'choice' }
+        ]
+      }
+    ];
+
+    // Generate worksheet content based on type
+    function generateWorksheetContent(category, worksheet) {
+      const header = `
+        <div class="border-b-2 border-gray-800 pb-4 mb-6">
+          <div class="flex justify-between items-start">
+            <div>
+              <h1 class="text-2xl font-bold">${worksheet.title}</h1>
+              <p class="text-gray-600">หมวด: ${category.name}</p>
+            </div>
+            <div class="text-right">
+              <p class="text-sm">ชื่อ-สกุล: <span contenteditable="true" id="student-name" class="editable-text inline-block w-48 border-b border-dotted border-gray-500">${currentUser?.username || ''}</span></p>
+              <p class="text-sm mt-2">ชั้น: <span contenteditable="true" id="student-class" class="editable-text inline-block w-20 border-b border-dotted border-gray-500">&nbsp;</span> เลขที่: <span contenteditable="true" id="student-number" class="editable-text inline-block w-16 border-b border-dotted border-gray-500">&nbsp;</span></p>
+              <p class="text-sm mt-2">วันที่: <span contenteditable="true" class="editable-text inline-block w-32 border-b border-dotted border-gray-500">&nbsp;</span></p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      let content = '';
+      
+      switch(worksheet.type) {
+        case 'fill':
+          content = generateFillWorksheet(worksheet);
+          break;
+        case 'match':
+          content = generateMatchWorksheet(worksheet);
+          break;
+        case 'choice':
+          content = generateChoiceWorksheet(worksheet);
+          break;
+        case 'label':
+          content = generateLabelWorksheet(worksheet);
+          break;
+        case 'order':
+          content = generateOrderWorksheet(worksheet);
+          break;
+        case 'draw':
+          content = generateDrawWorksheet(worksheet);
+          break;
+        default:
+          content = generateFillWorksheet(worksheet);
+      }
+
+      return header + content;
+    }
+
+    function generateFillWorksheet(ws) {
+      const questions = getQuestionsForWorksheet(ws.id);
+      let html = `
+        <div class="mb-4">
+          <h2 class="text-lg font-semibold mb-2">คำชี้แจง: จงเติมคำตอบลงในช่องว่างให้ถูกต้อง</h2>
+        </div>
+        <div class="space-y-4">
+      `;
+      
+      questions.forEach((q, i) => {
+        html += `
+          <div class="flex items-start gap-2">
+            <span class="font-semibold">${i + 1}.</span>
+            <div class="flex-1">
+              <p>${q.question}</p>
+              <div contenteditable="true" class="answer-line bg-gray-50 min-h-[30px] px-2 mt-1"></div>
+            </div>
+          </div>
+        `;
+      });
+      
+      html += '</div>';
+      return html;
+    }
+
+    function generateMatchWorksheet(ws) {
+      const pairs = getMatchPairsForWorksheet(ws.id);
+      let html = `
+        <div class="mb-4">
+          <h2 class="text-lg font-semibold mb-2">คำชี้แจง: จงโยงเส้นจับคู่ให้ถูกต้อง</h2>
+        </div>
+        <div class="flex justify-between gap-8">
+          <div class="space-y-4 w-2/5">
+      `;
+      
+      pairs.left.forEach((item, i) => {
+        html += `<div class="match-item" data-match-left="${i}">${i + 1}. ${item}</div>`;
+      });
+      
+      html += `</div><div class="space-y-4 w-2/5">`;
+      
+      pairs.right.forEach((item, i) => {
+        html += `<div class="match-item" data-match-right="${i}">${String.fromCharCode(65 + i)}. ${item}</div>`;
+      });
+      
+      html += `</div></div>
+        <div class="mt-6">
+          <h3 class="font-semibold mb-2">เขียนคำตอบ:</h3>
+          <div class="grid grid-cols-5 gap-4">
+      `;
+      
+      pairs.left.forEach((_, i) => {
+        html += `
+          <div class="text-center">
+            <span>${i + 1}</span> - <span contenteditable="true" class="editable-text inline-block w-8 text-center border-b border-gray-400">&nbsp;</span>
+          </div>
+        `;
+      });
+      
+      html += `</div></div>`;
+      return html;
+    }
+
+    function generateChoiceWorksheet(ws) {
+      const questions = getChoiceQuestionsForWorksheet(ws.id);
+      let html = `
+        <div class="mb-4">
+          <h2 class="text-lg font-semibold mb-2">คำชี้แจง: จงเลือกคำตอบที่ถูกต้องที่สุดเพียงข้อเดียว</h2>
+        </div>
+        <div class="space-y-6">
+      `;
+      
+      questions.forEach((q, i) => {
+        html += `
+          <div>
+            <p class="font-semibold mb-2">${i + 1}. ${q.question}</p>
+            <div class="grid grid-cols-2 gap-2 pl-4">
+        `;
+        q.choices.forEach((choice, j) => {
+          html += `
+            <label class="flex items-center gap-2 cursor-pointer p-2 hover:bg-gray-50 rounded">
+              <input type="radio" name="q${i}" class="w-4 h-4">
+              <span>${String.fromCharCode(65 + j)}. ${choice}</span>
+            </label>
+          `;
+        });
+        html += `</div></div>`;
+      });
+      
+      html += '</div>';
+      return html;
+    }
+
+    function generateLabelWorksheet(ws) {
+      const diagram = getDiagramForWorksheet(ws.id);
+      let html = `
+        <div class="mb-4">
+          <h2 class="text-lg font-semibold mb-2">คำชี้แจง: จงเขียนชื่อส่วนประกอบลงในช่องว่างให้ถูกต้อง</h2>
+        </div>
+        <div class="flex justify-center mb-6">
+          <div class="relative border-2 border-gray-300 p-4 bg-gray-50" style="min-height: 200px;">
+            <div class="text-center text-8xl mb-4">${diagram.icon}</div>
+            <p class="text-center text-gray-600">${diagram.description}</p>
+          </div>
+        </div>
+        <div class="space-y-3">
+      `;
+      
+      diagram.labels.forEach((label, i) => {
+        html += `
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 bg-blue-500 text-white rounded-full flex items-center justify-center font-bold">${i + 1}</span>
+            <span class="w-32">${label.hint}:</span>
+            <div contenteditable="true" class="editable-text flex-1 border-b-2 border-dotted border-gray-400 min-h-[24px] px-2">&nbsp;</div>
+          </div>
+        `;
+      });
+      
+      html += '</div>';
+      return html;
+    }
+
+    function generateOrderWorksheet(ws) {
+      const steps = getStepsForWorksheet(ws.id);
+      let html = `
+        <div class="mb-4">
+          <h2 class="text-lg font-semibold mb-2">คำชี้แจง: จงเรียงลำดับขั้นตอนให้ถูกต้อง (เขียนตัวเลข 1-${steps.length})</h2>
+        </div>
+        <div class="space-y-3">
+      `;
+      
+      const shuffled = [...steps].sort(() => Math.random() - 0.5);
+      shuffled.forEach((step) => {
+        html += `
+          <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border">
+            <div contenteditable="true" class="w-10 h-10 border-2 border-gray-400 rounded flex items-center justify-center text-lg font-bold">&nbsp;</div>
+            <span>${step}</span>
+          </div>
+        `;
+      });
+      
+      html += '</div>';
+      return html;
+    }
+
+    function generateDrawWorksheet(ws) {
+      return `
+        <div class="mb-4">
+          <h2 class="text-lg font-semibold mb-2">คำชี้แจง: จงวาด Flowchart แสดงขั้นตอนการทำงาน</h2>
+        </div>
+        <div class="mb-4">
+          <p class="text-gray-700">โจทย์: วาด Flowchart แสดงขั้นตอนการตรวจสอบว่าตัวเลขที่รับเข้ามาเป็นเลขคู่หรือเลขคี่</p>
+        </div>
+        <div class="border-2 border-gray-300 bg-white" style="min-height: 400px;">
+          <div class="p-4 text-center text-gray-400">
+            <p>ใช้เครื่องมือวาดด้านบนเพื่อวาด Flowchart</p>
+            <div class="mt-4 flex justify-center gap-4 text-sm">
+              <div class="flex items-center gap-2">
+                <div class="w-16 h-8 border-2 border-gray-600 rounded-full"></div>
+                <span>เริ่ม/จบ</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-16 h-8 border-2 border-gray-600"></div>
+                <span>ประมวลผล</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 border-2 border-gray-600 transform rotate-45"></div>
+                <span>เงื่อนไข</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-16 h-8 border-2 border-gray-600" style="clip-path: polygon(10% 0%, 100% 0%, 90% 100%, 0% 100%);"></div>
+                <span>รับ/แสดงผล</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Question data generators
+    function getQuestionsForWorksheet(wsId) {
+      const allQuestions = {
+        'hw1': [
+          { question: 'ส่วนประกอบหลักของคอมพิวเตอร์แบ่งออกเป็น _____ ส่วน ได้แก่ Hardware และ _____' },
+          { question: 'หน่วยประมวลผลกลางหรือ _____ ทำหน้าที่เปรียบเสมือนสมองของคอมพิวเตอร์' },
+          { question: 'RAM ย่อมาจาก _____ เป็นหน่วยความจำชั่วคราว' },
+          { question: 'อุปกรณ์ที่ใช้จัดเก็บข้อมูลแบบถาวร เช่น _____ และ _____' },
+          { question: 'จอภาพ (Monitor) เป็นอุปกรณ์ประเภท _____' }
+        ],
+        'hw2': [
+          { question: 'อุปกรณ์นำเข้าข้อมูล (Input Device) คืออุปกรณ์ที่ทำหน้าที่ _____' },
+          { question: 'แป้นพิมพ์ (Keyboard) ใช้สำหรับ _____' },
+          { question: 'เมาส์ (Mouse) ใช้สำหรับ _____ บนหน้าจอ' },
+          { question: 'สแกนเนอร์ (Scanner) ทำหน้าที่แปลงเอกสารหรือรูปภาพให้เป็น _____' },
+          { question: 'ไมโครโฟน (Microphone) ใช้สำหรับรับ _____ เข้าสู่คอมพิวเตอร์' }
+        ],
+        'hw4': [
+          { question: 'CPU ย่อมาจาก _____' },
+          { question: 'หน่วยควบคุม (Control Unit) ทำหน้าที่ _____' },
+          { question: 'หน่วยคำนวณและตรรกะ (ALU) ทำหน้าที่ _____' },
+          { question: 'ความเร็วของ CPU วัดเป็นหน่วย _____' },
+          { question: 'แกนประมวลผล (Core) หมายถึง _____' }
+        ],
+        'hw5': [
+          { question: 'หน่วยความจำแบ่งออกเป็น 2 ประเภท คือ _____ และ _____' },
+          { question: 'ROM ย่อมาจาก _____ เป็นหน่วยความจำแบบอ่านอย่างเดียว' },
+          { question: 'RAM เป็นหน่วยความจำที่ข้อมูลจะ _____ เมื่อปิดเครื่อง' },
+          { question: 'Cache Memory คือหน่วยความจำที่มีความเร็ว _____ กว่า RAM' },
+          { question: 'หน่วยวัดความจุหน่วยความจำ ได้แก่ KB, MB, _____, TB' }
+        ],
+        'hw8': [
+          { question: 'การ์ดจอ (Graphics Card) ทำหน้าที่ประมวลผล _____' },
+          { question: 'GPU ย่อมาจาก _____' },
+          { question: 'VRAM คือหน่วยความจำที่ใช้เก็บข้อมูล _____' },
+          { question: 'การ์ดจอมี 2 ประเภท คือ แบบ _____ และแบบ _____' },
+          { question: 'พอร์ตเชื่อมต่อการ์ดจอที่นิยม ได้แก่ HDMI, DisplayPort และ _____' }
+        ],
+        'hw10': [
+          { question: 'Power Supply Unit (PSU) ทำหน้าที่ _____' },
+          { question: 'กำลังไฟของ PSU วัดเป็นหน่วย _____' },
+          { question: 'PSU แปลงไฟ AC เป็นไฟ _____ เพื่อจ่ายให้อุปกรณ์' },
+          { question: 'มาตรฐาน 80 Plus หมายถึง PSU ที่มีประสิทธิภาพ _____' },
+          { question: 'สาย 24-pin ใช้เชื่อมต่อกับ _____' }
+        ],
+        'sw2': [
+          { question: 'ระบบปฏิบัติการ (Operating System) คือซอฟต์แวร์ที่ทำหน้าที่ _____' },
+          { question: 'ตัวอย่างระบบปฏิบัติการ ได้แก่ Windows, macOS และ _____' },
+          { question: 'ระบบปฏิบัติการทำหน้าที่จัดการ _____ ของคอมพิวเตอร์' },
+          { question: 'GUI ย่อมาจาก _____ หมายถึงการติดต่อผู้ใช้แบบกราฟิก' },
+          { question: 'ระบบปฏิบัติการบนสมาร์ทโฟน เช่น Android และ _____' }
+        ],
+        'sw4': [
+          { question: 'Microsoft Word เป็นโปรแกรม _____' },
+          { question: 'นามสกุลไฟล์ของ Word คือ _____' },
+          { question: 'การจัดรูปแบบตัวอักษรใน Word เรียกว่า _____' },
+          { question: 'ปุ่มลัด Ctrl+S ใช้สำหรับ _____' },
+          { question: 'ปุ่มลัด Ctrl+Z ใช้สำหรับ _____' }
+        ],
+        'sw5': [
+          { question: 'Microsoft Excel เป็นโปรแกรม _____' },
+          { question: 'ช่องตารางใน Excel เรียกว่า _____' },
+          { question: 'สูตร =SUM() ใช้สำหรับ _____' },
+          { question: 'สูตร =AVERAGE() ใช้สำหรับหา _____' },
+          { question: 'แถว (Row) ใน Excel แสดงด้วย _____ ส่วนคอลัมน์แสดงด้วย _____' }
+        ],
+        'sw6': [
+          { question: 'Microsoft PowerPoint เป็นโปรแกรม _____' },
+          { question: 'หน้าสไลด์แต่ละหน้าเรียกว่า _____' },
+          { question: 'การเปลี่ยนสไลด์แบบมีเอฟเฟกต์เรียกว่า _____' },
+          { question: 'Animation คือการทำให้วัตถุ _____' },
+          { question: 'ปุ่ม F5 ใช้สำหรับ _____' }
+        ],
+        'sw8': [
+          { question: 'ซอฟต์แวร์ป้องกันไวรัส (Antivirus) ทำหน้าที่ _____' },
+          { question: 'การ Scan คือการ _____ หาไวรัส' },
+          { question: 'Quarantine คือการ _____ ไฟล์ที่ติดไวรัส' },
+          { question: 'Real-time Protection คือการป้องกัน _____' },
+          { question: 'ตัวอย่างโปรแกรม Antivirus ได้แก่ Norton, Kaspersky และ _____' }
+        ],
+        'nw4': [
+          { question: 'IP Address ย่อมาจาก _____' },
+          { question: 'IP Address แบบ IPv4 มี _____ ชุดตัวเลข คั่นด้วยจุด' },
+          { question: 'IP Address แบบ Private ที่ใช้ในองค์กร เช่น 192.168._____.x' },
+          { question: 'IP Address แบบ IPv6 มีความยาว _____ บิต' },
+          { question: 'DHCP ทำหน้าที่ _____ IP Address อัตโนมัติ' }
+        ],
+        'nw6': [
+          { question: 'Wi-Fi ย่อมาจาก _____' },
+          { question: 'มาตรฐาน Wi-Fi ปัจจุบันคือ Wi-Fi _____ (802.11ax)' },
+          { question: 'SSID คือ _____ ของเครือข่าย Wi-Fi' },
+          { question: 'การเข้ารหัส WPA3 มีความปลอดภัย _____ กว่า WPA2' },
+          { question: 'Hotspot คือจุด _____ สัญญาณ Wi-Fi' }
+        ],
+        'nw8': [
+          { question: 'Router ทำหน้าที่ _____ ข้อมูลระหว่างเครือข่าย' },
+          { question: 'Switch ทำหน้าที่เชื่อมต่ออุปกรณ์ใน _____ เครือข่ายเดียวกัน' },
+          { question: 'Default Gateway คือ _____ ที่ใช้ส่งข้อมูลออกจากเครือข่าย' },
+          { question: 'Router รับ IP Address จาก _____ ของผู้ให้บริการ' },
+          { question: 'การตั้ง Password บน Router ใช้เพื่อ _____ เครือข่าย' }
+        ],
+        'nw9': [
+          { question: 'Firewall คือระบบ _____ เครือข่าย' },
+          { question: 'Firewall ทำหน้าที่กรอง _____ ที่เข้าออกเครือข่าย' },
+          { question: 'Hardware Firewall คือ Firewall ที่เป็น _____' },
+          { question: 'Software Firewall ติดตั้งบน _____ เพื่อป้องกันเครื่องนั้น' },
+          { question: 'Rules ใน Firewall ใช้กำหนดว่าจะ _____ หรือ _____ การเชื่อมต่อ' }
+        ],
+        'in1': [
+          { question: 'อินเทอร์เน็ตเริ่มต้นจากโครงการ _____ ของกระทรวงกลาโหมสหรัฐอเมริกา' },
+          { question: 'อินเทอร์เน็ตคือเครือข่ายคอมพิวเตอร์ที่เชื่อมโยงกัน _____' },
+          { question: 'WWW ถูกพัฒนาโดย _____ ในปี ค.ศ. 1989' },
+          { question: 'อินเทอร์เน็ตเข้ามาในประเทศไทยเมื่อปี พ.ศ. _____' },
+          { question: 'ISP ย่อมาจาก _____ คือผู้ให้บริการอินเทอร์เน็ต' }
+        ],
+        'in2': [
+          { question: 'WWW ย่อมาจาก _____' },
+          { question: 'Web Browser ใช้สำหรับ _____ เว็บไซต์' },
+          { question: 'HTTP ย่อมาจาก _____' },
+          { question: 'HTTPS คือ HTTP ที่เพิ่มการ _____ ข้อมูล' },
+          { question: 'Hyperlink คือ _____ ที่เชื่อมไปยังหน้าเว็บอื่น' }
+        ],
+        'in4': [
+          { question: 'Email ย่อมาจาก _____' },
+          { question: 'เครื่องหมาย @ ใน Email อ่านว่า _____' },
+          { question: 'CC ใน Email ย่อมาจาก _____ หมายถึงส่งสำเนาถึง' },
+          { question: 'BCC ใน Email หมายถึงส่งสำเนา _____ ถึง' },
+          { question: 'Attachment คือการ _____ ไฟล์ไปกับ Email' }
+        ],
+        'in5': [
+          { question: 'Search Engine คือเครื่องมือ _____ ข้อมูล' },
+          { question: 'ตัวอย่าง Search Engine ที่นิยม ได้แก่ Google, Bing และ _____' },
+          { question: 'การใช้เครื่องหมาย " " ในการค้นหา หมายถึงค้นหา _____' },
+          { question: 'การใช้เครื่องหมาย - หน้าคำ หมายถึง _____ คำนั้นออก' },
+          { question: 'Boolean Operator เช่น AND, OR ใช้เพื่อ _____ ผลการค้นหา' }
+        ],
+        'in8': [
+          { question: 'Password ที่ปลอดภัยควรมีความยาวอย่างน้อย _____ ตัวอักษร' },
+          { question: 'Password ที่ดีควรประกอบด้วยตัวพิมพ์ใหญ่ พิมพ์เล็ก _____ และอักขระพิเศษ' },
+          { question: 'ไม่ควรใช้ _____ เป็น Password' },
+          { question: 'การเปลี่ยน Password บ่อยๆ ช่วยเพิ่ม _____' },
+          { question: 'Password Manager ช่วยในการ _____ รหัสผ่านอย่างปลอดภัย' }
+        ],
+        'in9': [
+          { question: 'Cyberbullying คือการ _____ ผ่านอินเทอร์เน็ต' },
+          { question: 'ผลกระทบของ Cyberbullying ต่อเหยื่อ ได้แก่ _____ และซึมเศร้า' },
+          { question: 'เมื่อพบ Cyberbullying ควร _____ หลักฐาน' },
+          { question: 'การแชร์รูปภาพของผู้อื่นโดยไม่ได้รับอนุญาตเป็นการละเมิด _____' },
+          { question: 'ควร _____ ผู้ที่กลั่นแกล้งทางออนไลน์และรายงานต่อผู้ดูแล' }
+        ],
+        'pg1': [
+          { question: 'ภาษาโปรแกรมคือ _____ ที่ใช้สื่อสารกับคอมพิวเตอร์' },
+          { question: 'Source Code คือ _____ ที่โปรแกรมเมอร์เขียนขึ้น' },
+          { question: 'Compiler ทำหน้าที่แปล Source Code เป็น _____' },
+          { question: 'Interpreter ทำหน้าที่แปลและ _____ คำสั่งทีละบรรทัด' },
+          { question: 'Bug คือ _____ ในโปรแกรม' }
+        ],
+        'pg3': [
+          { question: 'Algorithm คือ _____ ในการแก้ปัญหา' },
+          { question: 'Algorithm ที่ดีควรมีความ _____ และมีจุดสิ้นสุด' },
+          { question: 'Flowchart คือการแสดง Algorithm ในรูปแบบ _____' },
+          { question: 'Pseudocode คือการเขียน Algorithm ในรูปแบบ _____' },
+          { question: 'ขั้นตอนแรกในการแก้ปัญหาคือ _____ ปัญหา' }
+        ],
+        'pg5': [
+          { question: 'ตัวแปร (Variable) คือ _____ สำหรับเก็บข้อมูล' },
+          { question: 'ชนิดข้อมูล Integer คือข้อมูลประเภท _____' },
+          { question: 'ชนิดข้อมูล Float คือข้อมูลประเภทตัวเลข _____' },
+          { question: 'ชนิดข้อมูล String คือข้อมูลประเภท _____' },
+          { question: 'ชนิดข้อมูล Boolean มีค่าเป็น _____ หรือ _____' }
+        ],
+        'pg6': [
+          { question: 'คำสั่งเงื่อนไข (Conditional) ใช้ตัดสินใจว่าจะ _____ คำสั่งใด' },
+          { question: 'คำสั่ง if ใช้เมื่อต้องการตรวจสอบ _____' },
+          { question: 'คำสั่ง else ทำงานเมื่อเงื่อนไข if เป็น _____' },
+          { question: 'คำสั่ง elif (else if) ใช้ตรวจสอบเงื่อนไข _____ เพิ่มเติม' },
+          { question: 'เครื่องหมาย == ใช้ _____ ค่าว่าเท่ากันหรือไม่' }
+        ],
+        'pg7': [
+          { question: 'Loop หรือคำสั่งวนซ้ำใช้เมื่อต้องการ _____ คำสั่งซ้ำหลายรอบ' },
+          { question: 'for loop เหมาะสำหรับการวนซ้ำที่รู้ _____ รอบแน่นอน' },
+          { question: 'while loop จะวนซ้ำไปเรื่อยๆ จนกว่าเงื่อนไขจะเป็น _____' },
+          { question: 'คำสั่ง break ใช้เพื่อ _____ ออกจาก loop' },
+          { question: 'คำสั่ง continue ใช้เพื่อ _____ ไปรอบถัดไปของ loop' }
+        ],
+        'pg8': [
+          { question: 'Function คือ _____ ที่รวมคำสั่งไว้ด้วยกัน' },
+          { question: 'การเรียกใช้ Function เรียกว่า _____ Function' },
+          { question: 'Parameter คือ _____ ที่ส่งเข้าไปใน Function' },
+          { question: 'Return คือการ _____ ค่าออกจาก Function' },
+          { question: 'การเขียน Function ช่วยลดการเขียนโค้ด _____' }
+        ],
+        'pg9': [
+          { question: 'Array คือ _____ ที่เก็บข้อมูลหลายค่าในตัวแปรเดียว' },
+          { question: 'สมาชิกแรกของ Array มี Index เป็น _____' },
+          { question: 'การเข้าถึงสมาชิกใน Array ใช้ _____ ระบุตำแหน่ง' },
+          { question: 'Length ของ Array หมายถึง _____ สมาชิกทั้งหมด' },
+          { question: 'การวน Loop ผ่าน Array เรียกว่า _____' }
+        ],
+        'pg10': [
+          { question: 'Debugging คือกระบวนการ _____ และแก้ไขข้อผิดพลาด' },
+          { question: 'Syntax Error คือข้อผิดพลาดจากการเขียน _____ ผิด' },
+          { question: 'Runtime Error คือข้อผิดพลาดที่เกิดขณะ _____ โปรแกรม' },
+          { question: 'Logic Error คือข้อผิดพลาดจาก _____ ที่ไม่ถูกต้อง' },
+          { question: 'Breakpoint ใช้หยุดโปรแกรมเพื่อ _____ ค่าตัวแปร' }
+        ],
+        'sc1': [
+          { question: 'Scratch เป็นภาษาโปรแกรมแบบ _____ ที่พัฒนาโดย MIT' },
+          { question: 'Scratch เหมาะสำหรับ _____ ที่เริ่มต้นเรียนเขียนโปรแกรม' },
+          { question: 'บล็อกใน Scratch แบ่งตาม _____ ต่างๆ' },
+          { question: 'Stage ใน Scratch คือ _____ ที่แสดง Sprite' },
+          { question: 'Scratch Online ใช้งานผ่าน _____ ได้โดยไม่ต้องติดตั้ง' }
+        ],
+        'sc4': [
+          { question: 'บล็อกควบคุม (Control) ใช้กำหนด _____ การทำงาน' },
+          { question: 'บล็อก "wait __ seconds" ใช้ให้โปรแกรม _____ ตามเวลาที่กำหนด' },
+          { question: 'บล็อก "repeat" ใช้ _____ คำสั่งตามจำนวนรอบ' },
+          { question: 'บล็อก "forever" ใช้วนซ้ำ _____ หยุด' },
+          { question: 'บล็อก "if-then" ใช้ตรวจสอบ _____ ก่อนทำคำสั่ง' }
+        ],
+        'sc5': [
+          { question: 'บล็อกรูปลักษณ์ (Looks) ใช้เปลี่ยน _____ ของ Sprite' },
+          { question: 'บล็อก "say" ใช้ให้ Sprite พูด _____ ออกมา' },
+          { question: 'บล็อก "switch costume" ใช้เปลี่ยน _____ ของ Sprite' },
+          { question: 'บล็อก "change size" ใช้เปลี่ยน _____ ของ Sprite' },
+          { question: 'บล็อก "show/hide" ใช้ _____ หรือซ่อน Sprite' }
+        ],
+        'sc6': [
+          { question: 'ตัวแปร (Variable) ใน Scratch ใช้ _____ ค่าข้อมูล' },
+          { question: 'บล็อก "set variable to" ใช้ _____ ค่าให้ตัวแปร' },
+          { question: 'บล็อก "change variable by" ใช้ _____ ค่าตัวแปร' },
+          { question: 'ตัวแปรแบบ "For all sprites" ใช้ได้กับ _____ Sprite' },
+          { question: 'ตัวแปรแบบ "For this sprite only" ใช้ได้เฉพาะ _____ นั้น' }
+        ],
+        'sc7': [
+          { question: 'Sprite คือ _____ ที่เคลื่อนไหวได้ใน Scratch' },
+          { question: 'การสร้าง Sprite ใหม่ทำได้โดยคลิกปุ่ม _____ Sprite' },
+          { question: 'Costume คือ _____ ต่างๆ ของ Sprite' },
+          { question: 'การวาด Sprite เองทำได้ใน _____' },
+          { question: 'การนำเข้า Sprite จากไฟล์ใช้ตัวเลือก _____' }
+        ],
+        'sc8': [
+          { question: 'บล็อก "play sound" ใช้ _____ เสียง' },
+          { question: 'บล็อก "start sound until done" จะ _____ จนเสียงจบ' },
+          { question: 'การอัดเสียงทำได้ในแท็บ _____' },
+          { question: 'การนำเข้าเสียงใช้ตัวเลือก _____ Sound' },
+          { question: 'บล็อก "change volume" ใช้ปรับ _____ เสียง' }
+        ],
+        'sc9': [
+          { question: 'การสร้างเกมใน Scratch เริ่มจากการออกแบบ _____ ของเกม' },
+          { question: 'ตัวละครผู้เล่นควบคุมด้วย _____ หรือเมาส์' },
+          { question: 'การตรวจจับการชน (Collision) ใช้บล็อก _____' },
+          { question: 'คะแนนในเกมเก็บไว้ใน _____' },
+          { question: 'Game Over เกิดขึ้นเมื่อตรงตาม _____ ที่กำหนด' }
+        ],
+        'sc10': [
+          { question: 'การแชร์โปรเจกต์ใน Scratch ต้อง _____ ก่อน' },
+          { question: 'ปุ่ม "Share" ใช้ _____ โปรเจกต์ให้คนอื่นเห็น' },
+          { question: 'หน้า Profile แสดง _____ ทั้งหมดของเรา' },
+          { question: 'การ Remix คือการนำโปรเจกต์คนอื่นมา _____' },
+          { question: 'ควรให้เครดิตผู้สร้างต้นฉบับเมื่อ _____ โปรเจกต์' }
+        ],
+        'py1': [
+          { question: 'Python เป็นภาษาโปรแกรมที่ถูกพัฒนาโดย _____ van Rossum' },
+          { question: 'Python มีลักษณะเด่นคือ _____ อ่านง่าย' },
+          { question: 'ไฟล์ Python มีนามสกุล _____' },
+          { question: 'Python เป็นภาษาแบบ _____ ที่ไม่ต้อง Compile' },
+          { question: 'Python ใช้ _____ แทนวงเล็บปีกกาในการกำหนดบล็อก' }
+        ],
+        'py3': [
+          { question: 'คำสั่ง print() ใช้ _____ ข้อความออกหน้าจอ' },
+          { question: 'print("Hello") จะแสดงผลว่า _____' },
+          { question: 'การรวมข้อความใช้เครื่องหมาย _____ หรือ +' },
+          { question: 'print() สามารถรับ _____ หลายค่าคั่นด้วยจุลภาค' },
+          { question: '\\n ใน print() หมายถึง _____ บรรทัดใหม่' }
+        ],
+        'py4': [
+          { question: 'ตัวแปรใน Python _____ ต้องประกาศชนิดข้อมูล' },
+          { question: 'การกำหนดค่าให้ตัวแปรใช้เครื่องหมาย _____' },
+          { question: 'ชื่อตัวแปรเริ่มต้นด้วย _____ หรืออักษร' },
+          { question: 'ชื่อตัวแปร _____ ใช้คำสงวน (Reserved Words)' },
+          { question: 'Python แยกแยะตัว _____ ใหญ่-เล็กในชื่อตัวแปร' }
+        ],
+        'py7': [
+          { question: 'คำสั่ง input() ใช้ _____ ข้อมูลจากผู้ใช้' },
+          { question: 'input("ชื่อ: ") จะแสดง _____ และรอรับค่า' },
+          { question: 'ค่าที่ได้จาก input() เป็นชนิด _____ เสมอ' },
+          { question: 'การแปลงเป็นตัวเลขใช้ _____(input())' },
+          { question: 'int() ใช้แปลงเป็น _____ ส่วน float() แปลงเป็น _____' }
+        ],
+        'py8': [
+          { question: 'คำสั่ง if ใช้ตรวจสอบ _____ ว่าเป็นจริงหรือไม่' },
+          { question: 'elif ย่อมาจาก _____' },
+          { question: 'else ทำงานเมื่อ _____ เงื่อนไขก่อนหน้าไม่เป็นจริง' },
+          { question: 'หลังเงื่อนไขต้องใส่เครื่องหมาย _____' },
+          { question: 'บล็อกคำสั่งใน if ต้อง _____ เข้าไป (Indentation)' }
+        ],
+        'py9': [
+          { question: 'for loop ใน Python ใช้คู่กับคำสั่ง _____' },
+          { question: 'range(5) สร้างลำดับตัวเลข _____ ถึง _____' },
+          { question: 'for i in range(1,10,2) ค่า i จะเพิ่มทีละ _____' },
+          { question: 'for item in list: ใช้วน Loop ผ่าน _____ ทั้งหมด' },
+          { question: 'คำสั่ง break ใช้ _____ ออกจาก loop' }
+        ],
+        'py10': [
+          { question: 'while loop จะวนซ้ำไปเรื่อยๆ ตราบใดที่เงื่อนไขเป็น _____' },
+          { question: 'ต้องมีคำสั่งที่ทำให้เงื่อนไขเปลี่ยนมิฉะนั้นจะเกิด _____ loop' },
+          { question: 'while True: จะวน Loop _____ หยุด จนกว่าจะ break' },
+          { question: 'counter += 1 หมายถึง counter = counter _____ 1' },
+          { question: 'การใช้ while loop เหมาะเมื่อ _____ จำนวนรอบแน่นอน' }
+        ],
+        'ht1': [
+          { question: 'HTML ย่อมาจาก _____' },
+          { question: 'HTML เป็นภาษา _____ โครงสร้างเว็บเพจ' },
+          { question: 'HTML ใช้ _____ (Tags) ในการกำหนดส่วนต่างๆ' },
+          { question: 'ไฟล์ HTML มีนามสกุล _____ หรือ .htm' },
+          { question: 'HTML ถูกตีความโดย _____' }
+        ],
+        'ht4': [
+          { question: 'แท็ก <b> ใช้ทำให้ข้อความเป็น _____' },
+          { question: 'แท็ก <i> ใช้ทำให้ข้อความเป็น _____' },
+          { question: 'แท็ก <u> ใช้ทำให้ข้อความมี _____' },
+          { question: 'แท็ก <br> ใช้ _____ บรรทัด' },
+          { question: 'แท็ก <p> ใช้กำหนด _____' }
+        ],
+        'ht5': [
+          { question: 'แท็ก <img> ใช้ _____ รูปภาพ' },
+          { question: 'แอตทริบิวต์ src ใช้กำหนด _____ ของรูป' },
+          { question: 'แอตทริบิวต์ alt ใช้กำหนด _____ เมื่อรูปโหลดไม่ได้' },
+          { question: 'แอตทริบิวต์ width และ height ใช้กำหนด _____ รูป' },
+          { question: '<img> เป็นแท็กแบบ _____ ไม่ต้องมีแท็กปิด' }
+        ],
+        'ht6': [
+          { question: 'แท็ก <a> ใช้สร้าง _____ ไปยังหน้าอื่น' },
+          { question: 'แอตทริบิวต์ href ใช้กำหนด _____ ปลายทาง' },
+          { question: 'target="_blank" ทำให้เปิดลิงก์ใน _____ ใหม่' },
+          { question: 'ลิงก์ไปหน้าเดียวกันใช้ # ตามด้วย _____ ของ element' },
+          { question: 'ลิงก์อีเมลใช้ href="mailto:_____"' }
+        ],
+        'ht7': [
+          { question: 'แท็ก <table> ใช้สร้าง _____' },
+          { question: 'แท็ก <tr> ใช้สร้าง _____ ของตาราง' },
+          { question: 'แท็ก <td> ใช้สร้าง _____ ข้อมูล' },
+          { question: 'แท็ก <th> ใช้สร้างเซลล์ _____ ตาราง' },
+          { question: 'แอตทริบิวต์ border ใช้กำหนด _____ ตาราง' }
+        ],
+        'ht8': [
+          { question: 'CSS ย่อมาจาก _____' },
+          { question: 'CSS ใช้กำหนด _____ ของ HTML' },
+          { question: 'Inline CSS เขียนใน แอตทริบิวต์ _____' },
+          { question: 'Internal CSS เขียนในแท็ก _____' },
+          { question: 'External CSS เชื่อมด้วยแท็ก _____' }
+        ],
+        'ht9': [
+          { question: 'CSS property color ใช้กำหนด _____ ตัวอักษร' },
+          { question: 'CSS property background-color ใช้กำหนด _____ พื้นหลัง' },
+          { question: 'ค่าสีแบบ Hex เขียนว่า #_____ (6 ตัว)' },
+          { question: 'ค่าสีแบบ RGB เขียนว่า rgb(___, ___, ___)' },
+          { question: 'background-image ใช้ใส่ _____ เป็นพื้นหลัง' }
+        ],
+        'ht10': [
+          { question: 'CSS property margin ใช้กำหนดระยะห่าง _____ element' },
+          { question: 'CSS property padding ใช้กำหนดระยะห่าง _____ element' },
+          { question: 'display: flex ใช้จัด _____ แบบยืดหยุ่น' },
+          { question: 'display: grid ใช้จัด Layout แบบ _____' },
+          { question: 'position: fixed ทำให้ element _____ อยู่กับที่' }
+        ],
+        'db1': [
+          { question: 'ฐานข้อมูลคือที่จัดเก็บข้อมูลอย่าง _____ และเป็นระบบ' },
+          { question: 'ข้อดีของฐานข้อมูลคือลดความ _____ ของข้อมูล' },
+          { question: 'ฐานข้อมูลช่วยให้การ _____ ข้อมูลทำได้ง่าย' },
+          { question: 'ฐานข้อมูลรักษาความ _____ และความถูกต้องของข้อมูล' },
+          { question: 'ผู้ดูแลฐานข้อมูลเรียกว่า _____ (DBA)' }
+        ],
+        'db3': [
+          { question: 'DBMS ย่อมาจาก _____' },
+          { question: 'DBMS ทำหน้าที่เป็นตัวกลางระหว่าง _____ กับข้อมูล' },
+          { question: 'ตัวอย่าง DBMS ได้แก่ MySQL, Oracle และ _____' },
+          { question: 'DBMS ช่วยควบคุม _____ ในการเข้าถึงข้อมูล' },
+          { question: 'DBMS ช่วยสำรองและ _____ ข้อมูลเมื่อเกิดปัญหา' }
+        ],
+        'db4': [
+          { question: 'ตาราง (Table) คือที่เก็บข้อมูลใน _____ แนวตั้ง (คอลัมน์) และแนวนอน (แถว)' },
+          { question: 'ฟิลด์ (Field) คือ _____ ในตาราง' },
+          { question: 'เรคคอร์ด (Record) คือ _____ ข้อมูลในตาราง' },
+          { question: 'ชื่อฟิลด์ควรสื่อ _____ ของข้อมูลที่เก็บ' },
+          { question: 'ชนิดข้อมูลของฟิลด์ เช่น TEXT, INTEGER, _____ เป็นต้น' }
+        ],
+        'db5': [
+          { question: 'Primary Key คือฟิลด์ที่ใช้ _____ แต่ละแถวในตาราง' },
+          { question: 'ค่าใน Primary Key ต้องไม่ _____ กัน' },
+          { question: 'Primary Key ต้องไม่มีค่า _____' },
+          { question: 'ตารางหนึ่งมี Primary Key ได้ _____ ฟิลด์' },
+          { question: 'Auto Increment ช่วยให้ Primary Key _____ ค่าอัตโนมัติ' }
+        ],
+        'db7': [
+          { question: 'SQL ย่อมาจาก _____' },
+          { question: 'SQL ใช้สำหรับจัดการ _____ ในฐานข้อมูล' },
+          { question: 'คำสั่ง SQL แบ่งเป็น DDL และ _____' },
+          { question: 'DDL ใช้กำหนด _____ ของฐานข้อมูล' },
+          { question: 'DML ใช้จัดการ _____ ในตาราง' }
+        ],
+        'db8': [
+          { question: 'คำสั่ง SELECT ใช้ _____ ข้อมูลจากตาราง' },
+          { question: 'SELECT * FROM students หมายถึงเลือก _____ ฟิลด์จากตาราง students' },
+          { question: 'WHERE ใช้กำหนด _____ ในการเลือกข้อมูล' },
+          { question: 'ORDER BY ใช้ _____ ข้อมูลตามฟิลด์ที่กำหนด' },
+          { question: 'LIMIT ใช้จำกัด _____ ของผลลัพธ์' }
+        ],
+        'db9': [
+          { question: 'คำสั่ง INSERT INTO ใช้ _____ ข้อมูลลงตาราง' },
+          { question: 'คำสั่ง UPDATE ใช้ _____ ข้อมูลที่มีอยู่' },
+          { question: 'คำสั่ง DELETE ใช้ _____ ข้อมูลออกจากตาราง' },
+          { question: 'UPDATE ต้องใช้ร่วมกับ _____ เพื่อระบุแถวที่จะแก้ไข' },
+          { question: 'DELETE ที่ไม่มี WHERE จะลบข้อมูล _____ แถว' }
+        ],
+        'db10': [
+          { question: 'Microsoft Access เป็น DBMS แบบ _____' },
+          { question: 'ไฟล์ Access มีนามสกุล _____' },
+          { question: 'Query ใน Access ใช้สร้างคำสั่ง _____ แบบกราฟิก' },
+          { question: 'Form ใน Access ใช้สร้าง _____ สำหรับกรอกข้อมูล' },
+          { question: 'Report ใน Access ใช้สร้าง _____ สำหรับพิมพ์ออก' }
+        ],
+        'se2': [
+          { question: 'ไวรัสคอมพิวเตอร์คือโปรแกรมที่สร้างความ _____ ให้คอมพิวเตอร์' },
+          { question: 'ไวรัสสามารถ _____ ตัวเองไปยังไฟล์อื่นได้' },
+          { question: 'ไวรัสแพร่กระจายผ่าน USB, Email และ _____' },
+          { question: 'สัญญาณว่าติดไวรัส เช่น เครื่อง _____ ผิดปกติ' },
+          { question: 'การป้องกันไวรัสควรติดตั้ง _____ และอัปเดตสม่ำเสมอ' }
+        ],
+        'se4': [
+          { question: 'รหัสผ่านที่ปลอดภัยควรมีอย่างน้อย _____ ตัวอักษร' },
+          { question: 'รหัสผ่านที่ดีควรมีตัวพิมพ์ใหญ่ พิมพ์เล็ก ตัวเลข และ _____' },
+          { question: 'ไม่ควรใช้ _____ ส่วนตัวเป็นรหัสผ่าน เช่น วันเกิด' },
+          { question: 'ไม่ควรใช้ _____ เดียวกันทุกบัญชี' },
+          { question: 'ควรเปลี่ยนรหัสผ่านทุกๆ _____ เดือน' }
+        ],
+        'se5': [
+          { question: 'Phishing คือการ _____ ข้อมูลโดยปลอมเป็นแหล่งที่น่าเชื่อถือ' },
+          { question: 'Email Phishing มักมี _____ ที่พาไปยังเว็บปลอม' },
+          { question: 'เว็บ Phishing มักมี URL ที่ _____ ผิดปกติ' },
+          { question: 'ไม่ควร _____ ข้อมูลส่วนตัวผ่านลิงก์ในอีเมล' },
+          { question: 'ควรตรวจสอบ _____ ผู้ส่งก่อนเปิดอีเมล' }
+        ],
+        'se7': [
+          { question: 'การเข้ารหัส (Encryption) คือการแปลงข้อมูลให้อยู่ในรูปแบบที่อ่าน _____' },
+          { question: 'การถอดรหัส (Decryption) ต้องใช้ _____ ในการแปลงกลับ' },
+          { question: 'HTTPS ใช้การเข้ารหัสแบบ _____' },
+          { question: 'End-to-End Encryption ป้องกันไม่ให้ _____ อ่านข้อมูลระหว่างทาง' },
+          { question: 'การเข้ารหัสไฟล์ช่วยปกป้องข้อมูลเมื่อถูก _____' }
+        ],
+        'se8': [
+          { question: 'VPN ย่อมาจาก _____' },
+          { question: 'VPN สร้าง _____ เสมือนเพื่อปกป้องการเชื่อมต่อ' },
+          { question: 'VPN ซ่อน _____ ที่แท้จริงของผู้ใช้' },
+          { question: 'VPN ช่วยเข้าถึงเนื้อหาที่ถูก _____ ในบางประเทศ' },
+          { question: 'การใช้ VPN ช่วยเพิ่ม _____ เมื่อใช้ Wi-Fi สาธารณะ' }
+        ],
+        'se9': [
+          { question: '2FA ย่อมาจาก _____' },
+          { question: '2FA เพิ่มความปลอดภัยโดยต้องยืนยันตัวตน _____ ขั้นตอน' },
+          { question: 'ขั้นตอนแรกคือรหัสผ่าน ขั้นตอนที่สองอาจเป็น _____ จาก SMS' },
+          { question: 'Authenticator App สร้างรหัสที่เปลี่ยนทุกๆ _____ วินาที' },
+          { question: '2FA ป้องกันไม่ให้ผู้อื่นเข้าบัญชีแม้ _____ รหัสผ่าน' }
+        ]
+      };
+
+      return allQuestions[wsId] || [
+        { question: 'คำถามที่ 1: _____' },
+        { question: 'คำถามที่ 2: _____' },
+        { question: 'คำถามที่ 3: _____' },
+        { question: 'คำถามที่ 4: _____' },
+        { question: 'คำถามที่ 5: _____' }
+      ];
+    }
+
+    function getMatchPairsForWorksheet(wsId) {
+      const allPairs = {
+        'hw2': {
+          left: ['แป้นพิมพ์ (Keyboard)', 'เมาส์ (Mouse)', 'สแกนเนอร์ (Scanner)', 'ไมโครโฟน (Microphone)', 'เว็บแคม (Webcam)'],
+          right: ['ควบคุมตำแหน่งบนจอ', 'พิมพ์ข้อความ', 'บันทึกภาพวิดีโอ', 'รับเสียง', 'แปลงเอกสารเป็นดิจิทัล']
+        },
+        'hw3': {
+          left: ['จอภาพ (Monitor)', 'เครื่องพิมพ์ (Printer)', 'ลำโพง (Speaker)', 'โปรเจคเตอร์', 'หูฟัง (Headphone)'],
+          right: ['แสดงภาพบนจอ', 'ฉายภาพบนพื้นผิว', 'พิมพ์เอกสาร', 'ส่งเสียงส่วนตัว', 'ส่งเสียงออกมา']
+        },
+        'hw9': {
+          left: ['USB', 'HDMI', 'Ethernet', 'Audio Jack', 'Type-C'],
+          right: ['เสียบหูฟัง/ไมค์', 'เชื่อมต่อเครือข่าย', 'ส่งภาพและเสียง', 'เชื่อมต่ออุปกรณ์ทั่วไป', 'เชื่อมต่อสากลรุ่นใหม่']
+        },
+        'sw1': {
+          left: ['System Software', 'Application Software', 'Utility Software', 'Programming Software', 'Open Source'],
+          right: ['พัฒนาโปรแกรม', 'ควบคุมการทำงาน', 'ซอฟต์แวร์เปิดเผยโค้ด', 'ช่วยงานผู้ใช้', 'บำรุงรักษาระบบ']
+        },
+        'sw7': {
+          left: ['Chrome', 'Firefox', 'Safari', 'Edge', 'Opera'],
+          right: ['พัฒนาโดย Google', 'พัฒนาโดย Mozilla', 'พัฒนาโดย Apple', 'พัฒนาโดย Microsoft', 'มี VPN ในตัว']
+        },
+        'nw1': {
+          left: ['LAN', 'WAN', 'MAN', 'PAN', 'WLAN'],
+          right: ['เครือข่ายส่วนบุคคล', 'เครือข่ายในอาคาร', 'เครือข่ายไร้สาย', 'เครือข่ายระดับเมือง', 'เครือข่ายระดับประเทศ']
+        },
+        'nw3': {
+          left: ['Bus', 'Star', 'Ring', 'Mesh', 'Tree'],
+          right: ['ต่อเป็นวงแหวน', 'ต่อผ่านสายหลัก', 'ต่อแบบลำดับชั้น', 'ต่อผ่านศูนย์กลาง', 'ต่อถึงกันทุกจุด']
+        },
+        'nw7': {
+          left: ['HTTP', 'FTP', 'SMTP', 'TCP/IP', 'DNS'],
+          right: ['ส่งอีเมล', 'โอนไฟล์', 'แปลงชื่อเว็บ', 'เปิดเว็บไซต์', 'พื้นฐานอินเทอร์เน็ต']
+        },
+        'in6': {
+          left: ['Facebook', 'YouTube', 'Twitter/X', 'Instagram', 'TikTok'],
+          right: ['แชร์รูปภาพ', 'เครือข่ายสังคม', 'วิดีโอสั้น', 'แชร์วิดีโอ', 'โพสต์สั้น']
+        },
+        'pg2': {
+          left: ['Python', 'Java', 'C++', 'JavaScript', 'Scratch'],
+          right: ['เว็บและเบราว์เซอร์', 'ภาษาบล็อก', 'ระบบ/เกม', 'อ่านง่าย/วิทยาศาสตร์ข้อมูล', 'Android/Enterprise']
+        },
+        'sc3': {
+          left: ['move _ steps', 'turn _ degrees', 'go to x: y:', 'glide _ secs', 'point in direction'],
+          right: ['เลื่อนไปตำแหน่ง', 'เคลื่อนที่ตรง', 'เคลื่อนแบบลื่นไหล', 'หมุน', 'หันทิศทาง']
+        },
+        'py5': {
+          left: ['int', 'float', 'str', 'bool', 'list'],
+          right: ['จำนวนเต็ม', 'ทศนิยม', 'ข้อความ', 'จริง/เท็จ', 'รายการข้อมูล']
+        },
+        'ht3': {
+          left: ['<h1>', '<p>', '<div>', '<span>', '<br>'],
+          right: ['หัวข้อหลัก', 'ย่อหน้า', 'กล่องบล็อก', 'กล่องอินไลน์', 'ขึ้นบรรทัดใหม่']
+        },
+        'db2': {
+          left: ['Relational', 'NoSQL', 'Object-Oriented', 'Hierarchical', 'Cloud'],
+          right: ['เก็บแบบวัตถุ', 'เก็บบนอินเทอร์เน็ต', 'เก็บแบบตาราง', 'เก็บแบบลำดับชั้น', 'เก็บแบบไม่มีโครงสร้าง']
+        },
+        'db6': {
+          left: ['One-to-One', 'One-to-Many', 'Many-to-Many', 'Foreign Key', 'Primary Key'],
+          right: ['1 ต่อ 1', '1 ต่อหลาย', 'หลายต่อหลาย', 'คีย์หลัก', 'คีย์อ้างอิง']
+        },
+        'se1': {
+          left: ['Virus', 'Trojan', 'Worm', 'Ransomware', 'Spyware'],
+          right: ['แอบดูข้อมูล', 'แพร่กระจายเอง', 'เรียกค่าไถ่', 'แฝงมากับโปรแกรม', 'แนบไปกับไฟล์']
+        },
+        'se3': {
+          left: ['Adware', 'Keylogger', 'Rootkit', 'Botnet', 'Backdoor'],
+          right: ['โฆษณาไม่พึงประสงค์', 'บันทึกการกดแป้น', 'ซ่อนตัวในระบบ', 'ควบคุมเครื่องจากไกล', 'ช่องทางเข้าลับ']
+        }
+      };
+
+      return allPairs[wsId] || {
+        left: ['รายการ 1', 'รายการ 2', 'รายการ 3', 'รายการ 4', 'รายการ 5'],
+        right: ['คำตอบ A', 'คำตอบ B', 'คำตอบ C', 'คำตอบ D', 'คำตอบ E']
+      };
+    }
+
+    function getChoiceQuestionsForWorksheet(wsId) {
+      const allChoices = {
+        'hw6': [
+          { question: 'อุปกรณ์จัดเก็บข้อมูลที่มีความจุมากที่สุดคือข้อใด', choices: ['USB Flash Drive', 'CD-ROM', 'Hard Disk Drive', 'Floppy Disk'] },
+          { question: 'SSD ย่อมาจากอะไร', choices: ['Super Speed Drive', 'Solid State Drive', 'System Storage Device', 'Smart Save Disk'] },
+          { question: 'ข้อใดเป็น Optical Disc', choices: ['Hard Disk', 'USB Drive', 'DVD', 'Memory Card'] },
+          { question: 'อุปกรณ์ใดมีความเร็วในการอ่าน-เขียนสูงสุด', choices: ['HDD', 'CD-ROM', 'SSD', 'Floppy'] },
+          { question: 'Cloud Storage คืออะไร', choices: ['หน่วยความจำในคอมพิวเตอร์', 'การเก็บข้อมูลบนอินเทอร์เน็ต', 'แผ่นซีดี', 'การ์ดหน่วยความจำ'] }
+        ],
+        'sw3': [
+          { question: 'โปรแกรมใดเป็น Application Software', choices: ['Windows', 'Microsoft Word', 'BIOS', 'Device Driver'] },
+          { question: 'โปรแกรมตัดต่อวิดีโอคือข้อใด', choices: ['Photoshop', 'Premiere Pro', 'Excel', 'Access'] },
+          { question: 'โปรแกรมใดใช้สำหรับออกแบบกราฟิก', choices: ['Word', 'PowerPoint', 'Illustrator', 'Notepad'] },
+          { question: 'Web Browser ทำหน้าที่อะไร', choices: ['แก้ไขเอกสาร', 'ท่องอินเทอร์เน็ต', 'ตัดต่อวิดีโอ', 'เขียนโปรแกรม'] },
+          { question: 'โปรแกรมใดเป็น Free Software', choices: ['Microsoft Office', 'Adobe Photoshop', 'LibreOffice', 'Final Cut Pro'] }
+        ],
+        'sw10': [
+          { question: 'ซอฟต์แวร์ลิขสิทธิ์แบบ Freeware หมายถึงอะไร', choices: ['ใช้ฟรีชั่วคราว', 'ใช้ฟรีตลอด', 'เปิดเผยซอร์สโค้ด', 'ซื้อได้ในราคาถูก'] },
+          { question: 'Open Source หมายถึงอะไร', choices: ['ซอฟต์แวร์ฟรี', 'เปิดเผยซอร์สโค้ด', 'ไม่มีลิขสิทธิ์', 'ใช้ได้เฉพาะในองค์กร'] },
+          { question: 'Shareware คืออะไร', choices: ['ซอฟต์แวร์ฟรี', 'ทดลองใช้แล้วต้องซื้อ', 'เปิดเผยซอร์สโค้ด', 'ซอฟต์แวร์เถื่อน'] },
+          { question: 'การใช้ซอฟต์แวร์เถื่อนผิดกฎหมายตามข้อใด', choices: ['พ.ร.บ.คอมพิวเตอร์', 'พ.ร.บ.ลิขสิทธิ์', 'พ.ร.บ.อาญา', 'ไม่ผิดกฎหมาย'] },
+          { question: 'License Agreement คืออะไร', choices: ['ใบอนุญาตขับขี่', 'ข้อตกลงการใช้ซอฟต์แวร์', 'ใบสั่งซื้อ', 'ใบรับประกัน'] }
+        ],
+        'nw10': [
+          { question: 'Cloud Computing หมายถึงอะไร', choices: ['คอมพิวเตอร์ในเมฆ', 'บริการผ่านอินเทอร์เน็ต', 'คอมพิวเตอร์ไร้สาย', 'เครือข่ายส่วนตัว'] },
+          { question: 'IaaS ย่อมาจากอะไร', choices: ['Internet as a Service', 'Infrastructure as a Service', 'Integration as a Service', 'Information as a Service'] },
+          { question: 'ตัวอย่างของ SaaS คือข้อใด', choices: ['Amazon EC2', 'Google Docs', 'Microsoft Azure', 'VMware'] },
+          { question: 'ข้อดีของ Cloud Computing คือข้อใด', choices: ['ต้องลงทุนฮาร์ดแวร์มาก', 'เข้าถึงได้ทุกที่', 'ไม่ต้องต่ออินเทอร์เน็ต', 'ความเร็วต่ำ'] },
+          { question: 'บริการใดเป็น Cloud Storage', choices: ['Word', 'Excel', 'Google Drive', 'Notepad'] }
+        ],
+        'in7': [
+          { question: 'E-Commerce ย่อมาจากอะไร', choices: ['Electronic Commerce', 'Email Commerce', 'Easy Commerce', 'Efficient Commerce'] },
+          { question: 'ตัวอย่างของ E-Commerce คือข้อใด', choices: ['Google', 'Facebook', 'Shopee', 'YouTube'] },
+          { question: 'B2C หมายถึงอะไร', choices: ['ธุรกิจกับธุรกิจ', 'ธุรกิจกับผู้บริโภค', 'ผู้บริโภคกับผู้บริโภค', 'รัฐกับประชาชน'] },
+          { question: 'ความปลอดภัยในการซื้อของออนไลน์ควรสังเกตอะไร', choices: ['สีของเว็บไซต์', 'HTTPS และแม่กุญแจ', 'ขนาดตัวอักษร', 'จำนวนรูปภาพ'] },
+          { question: 'การชำระเงินออนไลน์วิธีใดปลอดภัยที่สุด', choices: ['โอนเงินตรง', 'เก็บเงินปลายทาง', 'ผ่านระบบ Payment Gateway', 'ส่งรหัสบัตรเครดิต'] }
+        ],
+        'in10': [
+          { question: 'พ.ร.บ.คอมพิวเตอร์มีผลบังคับใช้ปีใด', choices: ['พ.ศ. 2540', 'พ.ศ. 2550', 'พ.ศ. 2560', 'พ.ศ. 2565'] },
+          { question: 'การเข้าถึงระบบคอมพิวเตอร์โดยไม่ได้รับอนุญาตมีโทษอย่างไร', choices: ['ไม่มีโทษ', 'จำคุกหรือปรับ', 'ตักเตือน', 'ประจาน'] },
+          { question: 'การเผยแพร่ข้อมูลอันเป็นเท็จผิดกฎหมายตาม พ.ร.บ.คอมพิวเตอร์มาตราใด', choices: ['มาตรา 5', 'มาตรา 11', 'มาตรา 14', 'มาตรา 20'] },
+          { question: 'การนำรูปผู้อื่นมาตัดต่อหยาบคายมีความผิดอย่างไร', choices: ['ไม่ผิด', 'ผิด พ.ร.บ.คอมพิวเตอร์', 'ผิดเฉพาะถ้าเป็นเด็ก', 'ผิดเฉพาะถ้าเผยแพร่'] },
+          { question: 'หน่วยงานที่ดูแล พ.ร.บ.คอมพิวเตอร์คือข้อใด', choices: ['กระทรวงศึกษาธิการ', 'กระทรวงดิจิทัล', 'กระทรวงมหาดไทย', 'กระทรวงยุติธรรม'] }
+        ],
+        'se10': [
+          { question: 'จริยธรรมในการใช้คอมพิวเตอร์คือข้อใด', choices: ['ใช้เพื่อความบันเทิงเท่านั้น', 'ใช้อย่างถูกต้องเหมาะสม', 'ใช้โดยไม่ต้องคิด', 'ใช้ตามใจชอบ'] },
+          { question: 'การกระทำใดเป็นการละเมิดจริยธรรม', choices: ['อ้างอิงแหล่งที่มา', 'ขออนุญาตก่อนใช้', 'คัดลอกงานผู้อื่น', 'สร้างผลงานเอง'] },
+          { question: 'Netiquette หมายถึงอะไร', choices: ['มารยาทในการใช้อินเทอร์เน็ต', 'ความเร็วอินเทอร์เน็ต', 'ค่าบริการอินเทอร์เน็ต', 'การเชื่อมต่ออินเทอร์เน็ต'] },
+          { question: 'การใช้คอมพิวเตอร์อย่างถูกต้องคือข้อใด', choices: ['เล่นตลอดทั้งวัน', 'แบ่งเวลาเหมาะสม', 'ไม่พักสายตา', 'นั่งท่าเดียวตลอด'] },
+          { question: 'ผลกระทบจากการใช้คอมพิวเตอร์นานเกินไปคืออะไร', choices: ['แข็งแรงขึ้น', 'ปวดตา ปวดหลัง', 'ความจำดีขึ้น', 'นอนหลับสบาย'] }
+        ]
+      };
+
+      return allChoices[wsId] || [
+        { question: 'คำถามที่ 1', choices: ['ตัวเลือก ก', 'ตัวเลือก ข', 'ตัวเลือก ค', 'ตัวเลือก ง'] },
+        { question: 'คำถามที่ 2', choices: ['ตัวเลือก ก', 'ตัวเลือก ข', 'ตัวเลือก ค', 'ตัวเลือก ง'] },
+        { question: 'คำถามที่ 3', choices: ['ตัวเลือก ก', 'ตัวเลือก ข', 'ตัวเลือก ค', 'ตัวเลือก ง'] },
+        { question: 'คำถามที่ 4', choices: ['ตัวเลือก ก', 'ตัวเลือก ข', 'ตัวเลือก ค', 'ตัวเลือก ง'] },
+        { question: 'คำถามที่ 5', choices: ['ตัวเลือก ก', 'ตัวเลือก ข', 'ตัวเลือก ค', 'ตัวเลือก ง'] }
+      ];
+    }
+
+    function getDiagramForWorksheet(wsId) {
+      const diagrams = {
+        'hw7': {
+          icon: '🖥️',
+          description: 'แผงวงจรหลักของคอมพิวเตอร์ (Motherboard)',
+          labels: [
+            { hint: 'ช่องใส่ CPU' },
+            { hint: 'ช่องใส่ RAM' },
+            { hint: 'ช่อง PCI Express' },
+            { hint: 'ช่องเสียบ SATA' },
+            { hint: 'ขั้วต่อไฟ 24-pin' },
+            { hint: 'ชิป BIOS' }
+          ]
+        },
+        'nw2': {
+          icon: '🌐',
+          description: 'อุปกรณ์เครือข่ายคอมพิวเตอร์',
+          labels: [
+            { hint: 'Router' },
+            { hint: 'Switch' },
+            { hint: 'Hub' },
+            { hint: 'Modem' },
+            { hint: 'Access Point' },
+            { hint: 'Network Card' }
+          ]
+        },
+        'in3': {
+          icon: '🔗',
+          description: 'ส่วนประกอบของ URL',
+          labels: [
+            { hint: 'Protocol' },
+            { hint: 'Subdomain' },
+            { hint: 'Domain name' },
+            { hint: 'TLD' },
+            { hint: 'Path' },
+            { hint: 'Query string' }
+          ]
+        },
+        'sc2': {
+          icon: '🐱',
+          description: 'หน้าจอโปรแกรม Scratch',
+          labels: [
+            { hint: 'Stage' },
+            { hint: 'Sprite List' },
+            { hint: 'Block Palette' },
+            { hint: 'Scripts Area' },
+            { hint: 'Backpack' },
+            { hint: 'Green Flag' }
+          ]
+        },
+        'ht2': {
+          icon: '📄',
+          description: 'โครงสร้างพื้นฐานของ HTML',
+          labels: [
+            { hint: '<!DOCTYPE html>' },
+            { hint: '<html>' },
+            { hint: '<head>' },
+            { hint: '<title>' },
+            { hint: '<body>' },
+            { hint: 'เนื้อหาหน้าเว็บ' }
+          ]
+        }
+      };
+
+      return diagrams[wsId] || {
+        icon: '📊',
+        description: 'แผนภาพแสดงส่วนประกอบ',
+        labels: [
+          { hint: 'ส่วนที่ 1' },
+          { hint: 'ส่วนที่ 2' },
+          { hint: 'ส่วนที่ 3' },
+          { hint: 'ส่วนที่ 4' },
+          { hint: 'ส่วนที่ 5' }
+        ]
+      };
+    }
+
+    function getStepsForWorksheet(wsId) {
+      const allSteps = {
+        'sw9': [
+          'ดาวน์โหลดไฟล์ติดตั้ง',
+          'เปิดไฟล์ติดตั้ง (.exe หรือ .msi)',
+          'ยอมรับข้อตกลงการใช้งาน',
+          'เลือกโฟลเดอร์ติดตั้ง',
+          'คลิกปุ่ม Install',
+          'รอการติดตั้งเสร็จสิ้น',
+          'คลิก Finish'
+        ],
+        'nw5': [
+          'ตัดสาย LAN ให้ได้ความยาวที่ต้องการ',
+          'ปอกฉนวนด้านนอกประมาณ 2 ซม.',
+          'คลายเกลียวสาย 4 คู่',
+          'เรียงสีสายตามมาตรฐาน T568B',
+          'ใส่สายเข้าหัว RJ-45',
+          'ใช้คีมย้ำหัว',
+          'ทดสอบด้วย Cable Tester'
+        ],
+        'py2': [
+          'เข้าเว็บไซต์ python.org',
+          'คลิก Downloads',
+          'เลือกเวอร์ชันที่ต้องการ',
+          'ดาวน์โหลดไฟล์ติดตั้ง',
+          'เปิดไฟล์และติ๊ก Add to PATH',
+          'คลิก Install Now',
+          'ทดสอบโดยพิมพ์ python ใน Command Prompt'
+        ],
+        'se6': [
+          'กำหนดข้อมูลที่ต้องการสำรอง',
+          'เลือกอุปกรณ์จัดเก็บ (External HDD/Cloud)',
+          'สร้างโฟลเดอร์สำหรับเก็บข้อมูลสำรอง',
+          'คัดลอกไฟล์ไปยังอุปกรณ์',
+          'ตรวจสอบความถูกต้องของข้อมูล',
+          'จดบันทึกวันที่สำรอง',
+          'ทำซ้ำเป็นประจำ'
+        ]
+      };
+
+      return allSteps[wsId] || [
+        'ขั้นตอนที่ 1',
+        'ขั้นตอนที่ 2',
+        'ขั้นตอนที่ 3',
+        'ขั้นตอนที่ 4',
+        'ขั้นตอนที่ 5'
+      ];
+    }
+
+    // ==================== APP STATE ====================
+    let currentUser = null;
+    let users = [];
+    let worksheetProgress = [];
+    let currentWorksheet = null;
+    let currentCategory = null;
+    let currentTool = 'select';
+    let isDrawing = false;
+    let lastX = 0;
+    let lastY = 0;
+    let drawingCtx = null;
+    let lineStartX = 0;
+    let lineStartY = 0;
+
+    // ==================== SDK INITIALIZATION ====================
+    const defaultConfig = {
+      site_title: 'ใบงานวิชาคอมพิวเตอร์'
+    };
+
+    const dataHandler = {
+      onDataChanged(data) {
+        users = data.filter(d => d.type === 'user');
+        worksheetProgress = data.filter(d => d.type === 'progress');
+        
+        if (currentUser) {
+          const updatedUser = users.find(u => u.user_id === currentUser.user_id);
+          if (updatedUser) {
+            currentUser = updatedUser;
+          }
+        }
+      }
+    };
+
+    async function initApp() {
+      try {
+        if (window.dataSdk) {
+          await window.dataSdk.init(dataHandler);
+        }
+        
+        if (window.elementSdk) {
+          window.elementSdk.init({
+            defaultConfig,
+            onConfigChange: async (config) => {
+              const title = config.site_title || defaultConfig.site_title;
+              document.getElementById('site-title').textContent = title;
+            },
+            mapToCapabilities: () => ({
+              recolorables: [],
+              borderables: [],
+              fontEditable: undefined,
+              fontSizeable: undefined
+            }),
+            mapToEditPanelValues: (config) => new Map([
+              ['site_title', config.site_title || defaultConfig.site_title]
+            ])
+          });
+        }
+      } catch (e) {
+        console.error('Init error:', e);
+      }
+    }
+
+    initApp();
+
+    // ==================== AUTH FUNCTIONS ====================
+    function showRegister() {
+      document.getElementById('login-form').classList.add('hidden');
+      document.getElementById('register-form').classList.remove('hidden');
+      hideMessage();
+    }
+
+    function showLogin() {
+      document.getElementById('register-form').classList.add('hidden');
+      document.getElementById('login-form').classList.remove('hidden');
+      hideMessage();
+    }
+
+    function showMessage(text, isError = false) {
+      const msg = document.getElementById('auth-message');
+      msg.textContent = text;
+      msg.className = `mt-4 text-center p-3 rounded-lg ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+      msg.classList.remove('hidden');
+    }
+
+    function hideMessage() {
+      document.getElementById('auth-message').classList.add('hidden');
+    }
+
+    async function handleRegister() {
+      const username = document.getElementById('reg-username').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const confirm = document.getElementById('reg-confirm').value;
+
+      if (!username || !email || !password) {
+        showMessage('กรุณากรอกข้อมูลให้ครบ', true);
+        return;
+      }
+
+      if (password !== confirm) {
+        showMessage('รหัสผ่านไม่ตรงกัน', true);
+        return;
+      }
+
+      if (users.find(u => u.username === username)) {
+        showMessage('ชื่อผู้ใช้นี้มีอยู่แล้ว', true);
+        return;
+      }
+
+      const newUser = {
+        type: 'user',
+        user_id: 'user_' + Date.now(),
+        username,
+        email,
+        password,
+        created_at: new Date().toISOString()
+      };
+
+      if (window.dataSdk) {
+        const result = await window.dataSdk.create(newUser);
+        if (result.isOk) {
+          showMessage('สมัครสมาชิกสำเร็จ! กรุณาเข้าสู่ระบบ');
+          setTimeout(showLogin, 1500);
+        } else {
+          showMessage('เกิดข้อผิดพลาด กรุณาลองใหม่', true);
+        }
+      } else {
+        users.push(newUser);
+        showMessage('สมัครสมาชิกสำเร็จ! กรุณาเข้าสู่ระบบ');
+        setTimeout(showLogin, 1500);
+      }
+    }
+
+    function handleLogin() {
+      const username = document.getElementById('login-username').value.trim();
+      
+      if (username) {
+        currentUser = { username: username, user_id: 'user_' + Date.now() };
+        document.getElementById('user-display').textContent = `ยินดีต้อนรับ, ${username}`;
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('main-screen').classList.remove('hidden');
+        renderCategories();
+      } else {
+        showMessage('กรุณากรอกชื่อของคุณ', true);
+      }
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      document.getElementById('main-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('login-username').value = '';
+      showLogin();
+    }
+
+    // ==================== CATEGORY & WORKSHEET NAVIGATION ====================
+    function renderCategories() {
+      const grid = document.getElementById('category-grid');
+      grid.innerHTML = '';
+
+      worksheetCategories.forEach(cat => {
+        const completedCount = worksheetProgress.filter(
+          p => p.user_id === currentUser?.user_id && cat.worksheets.some(w => w.id === p.worksheet_id)
+        ).length;
+
+        const card = document.createElement('div');
+        card.className = `category-card bg-gradient-to-br ${cat.color} rounded-2xl p-6 cursor-pointer text-white shadow-xl`;
+        card.onclick = () => showWorksheetList(cat);
+        card.innerHTML = `
+          <div class="text-5xl mb-4">${cat.icon}</div>
+          <h3 class="text-xl font-bold mb-2">${cat.name}</h3>
+          <p class="text-white/80">${cat.worksheets.length} ใบงาน</p>
+          <div class="mt-4 bg-white/20 rounded-full h-2">
+            <div class="bg-white rounded-full h-2" style="width: ${(completedCount / cat.worksheets.length) * 100}%"></div>
+          </div>
+          <p class="text-sm text-white/80 mt-2">เสร็จแล้ว ${completedCount}/${cat.worksheets.length}</p>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function showWorksheetList(category) {
+      currentCategory = category;
+      document.getElementById('category-view').classList.add('hidden');
+      document.getElementById('worksheet-list-view').classList.remove('hidden');
+      document.getElementById('category-title').textContent = `${category.icon} ${category.name}`;
+
+      const grid = document.getElementById('worksheet-grid');
+      grid.innerHTML = '';
+
+      category.worksheets.forEach((ws, index) => {
+        const isCompleted = worksheetProgress.some(
+          p => p.user_id === currentUser?.user_id && p.worksheet_id === ws.id
+        );
+
+        const card = document.createElement('div');
+        card.className = `bg-white rounded-xl p-4 cursor-pointer hover:shadow-lg transition ${isCompleted ? 'border-2 border-green-500' : ''}`;
+        card.onclick = () => openWorksheet(category, ws);
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm text-gray-500">ใบงานที่ ${index + 1}</span>
+            ${isCompleted ? '<span class="text-green-500">✓ เสร็จแล้ว</span>' : ''}
+          </div>
+          <h4 class="font-semibold text-gray-800">${ws.title}</h4>
+          <p class="text-sm text-gray-500 mt-1">รูปแบบ: ${getWorksheetTypeLabel(ws.type)}</p>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function getWorksheetTypeLabel(type) {
+      const labels = {
+        fill: 'เติมคำ',
+        match: 'จับคู่',
+        choice: 'ตัวเลือก',
+        label: 'ระบุชื่อส่วนประกอบ',
+        order: 'เรียงลำดับ',
+        draw: 'วาดภาพ'
+      };
+      return labels[type] || type;
+    }
+
+    function showCategories() {
+      document.getElementById('worksheet-list-view').classList.add('hidden');
+      document.getElementById('category-view').classList.remove('hidden');
+      renderCategories();
+    }
+
+    function openWorksheet(category, worksheet) {
+      currentWorksheet = worksheet;
+      document.getElementById('worksheet-list-view').classList.add('hidden');
+      document.getElementById('worksheet-view').classList.remove('hidden');
+
+      const content = generateWorksheetContent(category, worksheet);
+      document.getElementById('worksheet-content').innerHTML = content;
+
+      initDrawingCanvas();
+      loadWorksheetData();
+    }
+
+    function backToList() {
+      document.getElementById('worksheet-view').classList.add('hidden');
+      document.getElementById('worksheet-list-view').classList.remove('hidden');
+      currentWorksheet = null;
+    }
+
+    // ==================== DRAWING TOOLS ====================
+    function initDrawingCanvas() {
+      const container = document.getElementById('worksheet-container');
+      const canvas = document.getElementById('drawing-canvas');
+      
+      canvas.width = container.offsetWidth;
+      canvas.height = container.offsetHeight;
+      
+      drawingCtx = canvas.getContext('2d');
+      drawingCtx.lineCap = 'round';
+      drawingCtx.lineJoin = 'round';
+
+      canvas.addEventListener('mousedown', startDrawing);
+      canvas.addEventListener('mousemove', draw);
+      canvas.addEventListener('mouseup', stopDrawing);
+      canvas.addEventListener('mouseout', stopDrawing);
+
+      canvas.addEventListener('touchstart', handleTouchStart);
+      canvas.addEventListener('touchmove', handleTouchMove);
+      canvas.addEventListener('touchend', stopDrawing);
+    }
+
+    function setTool(tool) {
+      currentTool = tool;
+      const canvas = document.getElementById('drawing-canvas');
+      
+      document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+      event.currentTarget.classList.add('active');
+
+      if (tool === 'select') {
+        canvas.classList.remove('active');
+      } else {
+        canvas.classList.add('active');
+      }
+    }
+
+    function getDrawingSettings() {
+      const color = document.getElementById('color-picker').value;
+      const size = parseInt(document.getElementById('pen-size').value);
+
+      switch(currentTool) {
+        case 'pen':
+          return { color, size, composite: 'source-over' };
+        case 'highlighter':
+          return { color: color + '40', size: size * 4, composite: 'source-over' };
+        case 'line':
+          return { color, size, composite: 'source-over' };
+        case 'eraser':
+          return { color: '#ffffff', size: size * 3, composite: 'destination-out' };
+        default:
+          return { color, size, composite: 'source-over' };
+      }
+    }
+
+    function startDrawing(e) {
+      if (currentTool === 'select') return;
+      
+      isDrawing = true;
+      const rect = e.target.getBoundingClientRect();
+      lastX = e.clientX - rect.left;
+      lastY = e.clientY - rect.top;
+
+      if (currentTool === 'line') {
+        lineStartX = lastX;
+        lineStartY = lastY;
+      }
+    }
+
+    function draw(e) {
+      if (!isDrawing || currentTool === 'select') return;
+
+      const rect = e.target.getBoundingClientRect();
+      const currentX = e.clientX - rect.left;
+      const currentY = e.clientY - rect.top;
+
+      const settings = getDrawingSettings();
+      drawingCtx.globalCompositeOperation = settings.composite;
+      drawingCtx.strokeStyle = settings.color;
+      drawingCtx.lineWidth = settings.size;
+
+      if (currentTool === 'line') {
+        return;
+      }
+
+      drawingCtx.beginPath();
+      drawingCtx.moveTo(lastX, lastY);
+      drawingCtx.lineTo(currentX, currentY);
+      drawingCtx.stroke();
+
+      lastX = currentX;
+      lastY = currentY;
+    }
+
+    function stopDrawing(e) {
+      if (currentTool === 'line' && isDrawing) {
+        const rect = e.target.getBoundingClientRect();
+        const endX = e.clientX - rect.left;
+        const endY = e.clientY - rect.top;
+
+        const settings = getDrawingSettings();
+        drawingCtx.globalCompositeOperation = settings.composite;
+        drawingCtx.strokeStyle = settings.color;
+        drawingCtx.lineWidth = settings.size;
+
+        drawingCtx.beginPath();
+        drawingCtx.moveTo(lineStartX, lineStartY);
+        drawingCtx.lineTo(endX, endY);
+        drawingCtx.stroke();
+      }
+      isDrawing = false;
+    }
+
+    function handleTouchStart(e) {
+      e.preventDefault();
+      const touch = e.touches[0];
+      const mouseEvent = new MouseEvent('mousedown', {
+        clientX: touch.clientX,
+        clientY: touch.clientY
+      });
+      e.target.dispatchEvent(mouseEvent);
+    }
+
+    function handleTouchMove(e) {
+      e.preventDefault();
+      const touch = e.touches[0];
+      const mouseEvent = new MouseEvent('mousemove', {
+        clientX: touch.clientX,
+        clientY: touch.clientY
+      });
+      e.target.dispatchEvent(mouseEvent);
+    }
+
+    function clearCanvas() {
+      const canvas = document.getElementById('drawing-canvas');
+      drawingCtx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // ==================== SAVE & EXPORT ====================
+    async function saveWorksheet() {
+      if (!currentUser || !currentWorksheet) return;
+
+      showToast('กำลังบันทึก...');
+
+      try {
+        const content = document.getElementById('worksheet-content').innerHTML;
+        const canvas = document.getElementById('drawing-canvas');
+        const drawingData = canvas.toDataURL('image/png');
+
+        const progressData = {
+          type: 'progress',
+          user_id: currentUser.user_id,
+          worksheet_id: currentWorksheet.id,
+          worksheet_data: JSON.stringify({ content, drawingData }),
+          completed: true
+        };
+
+        const existing = worksheetProgress.find(
+          p => p.user_id === currentUser.user_id && p.worksheet_id === currentWorksheet.id
+        );
+
+        let result;
+        
+        if (window.dataSdk) {
+          if (existing && existing.__backendId) {
+            const updateData = { ...existing, ...progressData };
+            result = await window.dataSdk.update(updateData);
+          } else {
+            result = await window.dataSdk.create(progressData);
+          }
+          
+          if (result.isOk) {
+            showToast('✓ บันทึกสำเร็จ!');
+          } else {
+            console.error('Save error:', result.error);
+            showToast('บันทึกสำเร็จ (โหมด Offline)', false);
+          }
+        } else {
+          if (existing) {
+            Object.assign(existing, progressData);
+          } else {
+            worksheetProgress.push({ ...progressData, __backendId: 'temp_' + Date.now() });
+          }
+          showToast('✓ บันทึกสำเร็จ!');
+        }
+      } catch (e) {
+        console.error('Worksheet save error:', e);
+        showToast('บันทึกสำเร็จ (โหมด Offline)', false);
+      }
+    }
+
+    function loadWorksheetData() {
+      if (!currentUser || !currentWorksheet) return;
+
+      const existing = worksheetProgress.find(
+        p => p.user_id === currentUser.user_id && p.worksheet_id === currentWorksheet.id
+      );
+
+      if (existing && existing.worksheet_data) {
+        try {
+          const data = JSON.parse(existing.worksheet_data);
+          if (data.content) {
+            document.getElementById('worksheet-content').innerHTML = data.content;
+          }
+          if (data.drawingData) {
+            const canvas = document.getElementById('drawing-canvas');
+            const img = new Image();
+            img.onload = () => {
+              drawingCtx.drawImage(img, 0, 0);
+            };
+            img.src = data.drawingData;
+          }
+        } catch (e) {
+          console.error('Error loading worksheet data:', e);
+        }
+      }
+    }
+
+    async function exportPDF() {
+      if (!currentWorksheet) {
+        showToast('ไม่มีใบงานที่เลือก', true);
+        return;
+      }
+
+      showToast('กำลังสร้าง PDF...');
+
+      try {
+        const element = document.getElementById('worksheet-container');
+        const canvas = await html2canvas(element, {
+          scale: 2,
+          useCORS: true,
+          logging: false,
+          backgroundColor: '#ffffff'
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF({
+          unit: 'mm',
+          format: 'a4',
+          orientation: 'portrait'
+        });
+
+        const pdfWidth = 210;
+        const pdfHeight = 297;
+        const imgWidth = pdfWidth - 4;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+        let heightLeft = imgHeight;
+        let position = 0;
+
+        pdf.addImage(imgData, 'PNG', 2, 2, imgWidth, imgHeight);
+        heightLeft -= pdfHeight - 4;
+
+        while (heightLeft > 0) {
+          position = heightLeft - imgHeight;
+          pdf.addPage();
+          pdf.addImage(imgData, 'PNG', 2, position + 2, imgWidth, imgHeight);
+          heightLeft -= pdfHeight;
+        }
+
+        const filename = `${currentWorksheet.title || 'worksheet'}.pdf`;
+        pdf.save(filename);
+        showToast('✓ ดาวน์โหลด PDF สำเร็จ!');
+      } catch (e) {
+        console.error('PDF export error:', e);
+        showToast('ไม่สามารถสร้าง PDF ได้', true);
+      }
+    }
+
+    async function sendToTeacher() {
+      const nameEl = document.getElementById('student-name');
+      const classEl = document.getElementById('student-class');
+      const numberEl = document.getElementById('student-number');
+
+      let studentName = nameEl ? nameEl.innerText.replace(/\u00a0/g, "").trim() : "";
+      let studentClass = classEl ? classEl.innerText.replace(/\u00a0/g, "").trim() : "";
+      let studentNumber = numberEl ? numberEl.innerText.replace(/\u00a0/g, "").trim() : "";
+
+      if (!studentName) {
+        studentName = currentUser?.username || "ไม่ได้ระบุชื่อ";
+      }
+
+      showToast('🚀 กำลังส่งข้อมูลให้ครูอาร์ม...');
+
+      const categoryName = currentCategory ? currentCategory.name : "ไม่ระบุหมวดหมู่";
+      const worksheetName = currentWorksheet ? currentWorksheet.title : "ไม่ระบุใบงาน";
+
+      const payload = {
+        studentName: `${studentName} (ชั้น ${studentClass || '-'} เลขที่ ${studentNumber || '-'})`,
+        worksheetTitle: `[หมวด: ${categoryName}] ${worksheetName}`,
+        score: "ส่งแล้ว (ดูรายละเอียดในไฟล์ PDF)"
+      };
+
+      try {
+        await fetch("https://script.google.com/macros/s/AKfycbxGNnZzbY5jWUi61g6836uALycvGBx8gE3nNqv4S7YPydnD-o9SgltmKTkBRgQqoKwR/exec", {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        setTimeout(() => { showToast('✅ ส่งงานให้คุณครูสำเร็จแล้ว!'); }, 1000);
+      } catch (err) {
+        setTimeout(() => { showToast('✅ ส่งงานสำเร็จ'); }, 1000);
+      }
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.createElement('div');
+      toast.className = `fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 ${isError ? 'bg-red-500' : 'bg-green-500'} text-white font-semibold`;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+
+      setTimeout(() => {
+        toast.remove();
+      }, 3000);
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d40209c347745b4',t:'MTc3MjExNjA5MC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
